@@ -69,16 +69,49 @@ public class WeightedDirichletTest  {
         WeightedDirichlet wd1 = new WeightedDirichlet(p1, alpha, weights);
 
         // 15 decimals
-        assertEquals(-2.2256240518579173, wd1.calculateLogP(), 1e-10);
+        // log Dirichlet(y | alpha) + sum_{i < dim - 1} log(w_i / (mean * sum w)), y_i = w_i x_i / sum_j w_j x_j
+        assertEquals(-1.5324768712979715, wd1.calculateLogP(), 1e-10);
 
         RealVectorParam<PositiveReal> p2 = new RealVectorParam<>(new double[]{100.0,100.0,100.0}, PositiveReal.INSTANCE);
         WeightedDirichlet wd2 = new WeightedDirichlet();
         // mean (sum / dim) = 100
         wd2.initByName("param", p2, "alpha", alpha, "weights", weights, "mean", 100.0);
 
-        assertEquals(-16.041134609822194, wd2.calculateLogP(), 1e-10);
+        assertEquals(-10.742817243274153, wd2.calculateLogP(), 1e-10);
     }
 
+    /**
+     * The density integrates to one over the hyperplane sum_i w_i x_i = mean * sum_i w_i,
+     * with respect to Lebesgue measure on the first dim - 1 values (as for the Dirichlet).
+     * Midpoint rule on the triangle of (x_0, x_1) with x_2 > 0.
+     */
+    @Test
+    public void testNormalised() {
+        double[] a = {2.0, 3.0, 4.0};
+        double[] w = {1.5, 2.0, 3.0};
+        double mean = 1.7;
+        double total = mean * (w[0] + w[1] + w[2]);
+        RealVectorParam<PositiveReal> alpha = new RealVectorParam<>(a, PositiveReal.INSTANCE);
+        RealVectorParam<PositiveReal> weights = new RealVectorParam<>(w, PositiveReal.INSTANCE);
+        RealVectorParam<PositiveReal> x = new RealVectorParam<>(new double[]{mean, mean, mean}, PositiveReal.INSTANCE);
+        WeightedDirichlet wd = new WeightedDirichlet();
+        wd.initByName("param", x, "alpha", alpha, "weights", weights, "mean", mean);
 
-
+        int n = 600;
+        double h0 = total / w[0] / n, h1 = total / w[1] / n;
+        double mass = 0.0;
+        for (int i = 0; i < n; i++) {
+            double x0 = (i + 0.5) * h0;
+            for (int j = 0; j < n; j++) {
+                double x1 = (j + 0.5) * h1;
+                double x2 = (total - w[0] * x0 - w[1] * x1) / w[2];
+                if (x2 <= 0) continue;
+                x.set(0, x0);
+                x.set(1, x1);
+                x.set(2, x2);
+                mass += Math.exp(wd.calculateLogP()) * h0 * h1;
+            }
+        }
+        assertEquals(1.0, mass, 1e-3);
+    }
 }

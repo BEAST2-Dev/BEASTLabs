@@ -111,12 +111,17 @@ public class WeightedDirichlet extends TensorDistribution<RealVector<PositiveRea
             logP += (alpha[i] - 1) * Math.log(y);
             logP -= LogGamma.value(alpha[i]);
             sumAlpha += alpha[i];
-            sumLgWeightsNorm += Math.log(weightsNorm[i]);
+            if (i < dim - 1)
+                sumLgWeightsNorm += Math.log(weightsNorm[i]);
         }
         logP += LogGamma.value(sumAlpha);
 
-        // Jacobian term
-        double logJacobian = sumLgWeightsNorm - dim * Math.log(weightsNormSumX);
+        // Jacobian term. The values lie on the hyperplane sum_i weightsNorm_i x_i = dim * mean,
+        // so only dim - 1 of them are free. As for the Dirichlet, the density is with respect to
+        // Lebesgue measure on the first dim - 1 values: y_i = weightsNorm_i x_i / weightsNormSumX
+        // for i < dim - 1, whose Jacobian is prod_{i < dim - 1} weightsNorm_i / weightsNormSumX.
+        // With this term the density integrates to one over the hyperplane.
+        double logJacobian = sumLgWeightsNorm - (dim - 1) * Math.log(weightsNormSumX);
         return logP + logJacobian;
     }
 
